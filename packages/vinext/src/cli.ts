@@ -19,7 +19,7 @@ import { runPrerender } from "./build/run-prerender.js";
 import path from "node:path";
 import fs from "node:fs";
 import { pathToFileURL } from "node:url";
-import { createRequire } from "node:module";
+import { createRequire, enableCompileCache } from "node:module";
 import { execFileSync } from "node:child_process";
 import { randomBytes } from "node:crypto";
 import {
@@ -48,6 +48,17 @@ import {
   tryAcquireLockfile,
 } from "./server/dev-lockfile.js";
 import { generateRouteTypes } from "./typegen.js";
+
+// Enable Node's on-disk V8 compile cache. Static imports above are already
+// evaluated by the time this runs, but the heavy modules vinext loads lazily —
+// most notably the project's Vite via loadVite()'s dynamic import() — are
+// compiled after this point, so their bytecode is cached and reused on the next
+// `vinext dev` start (cold-cache parse → bytecode load). No-op on Node < 22.8.
+try {
+  enableCompileCache();
+} catch {
+  // older Node, or cache dir not writable — ignore
+}
 
 // ─── Resolve Vite from the project root ────────────────────────────────────────
 //
