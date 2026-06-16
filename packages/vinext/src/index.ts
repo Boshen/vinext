@@ -2344,10 +2344,12 @@ export default function vinext(options: VinextOptions = {}): PluginOption[] {
                   VINEXT_OPTIMIZE_DEPS_EXCLUDE,
                   nextServerExternal,
                 ),
-                // Crawl app/ source files up front so client-only deps imported
-                // by user components are discovered during startup instead of
-                // triggering a late re-optimisation + full page reload.
-                entries: optimizeEntries,
+                // EXPERIMENT (item 19): drop the up-front app/** crawl for the
+                // CLIENT optimizer and rely on optimizeDeps.include + lazy
+                // discovery. Saves the client scan's glob+resolve+parse over all
+                // routes, but risks a late re-optimize + full reload when a user
+                // component imports a client-only dep not in `include`.
+                entries: [],
                 // React packages aren't crawled from app/ source files,
                 // so must be pre-included to avoid late discovery (#25).
                 include: [
