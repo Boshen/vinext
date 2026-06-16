@@ -2313,6 +2313,20 @@ export default function vinext(options: VinextOptions = {}): PluginOption[] {
                   userSsrExternal === true ? SSR_EXTERNAL_REACT_ENTRIES : [],
                 ),
                 entries: optimizeEntries,
+                // Pre-include SSR framework renderers (see #4) so they are
+                // committed at startup, avoiding a first-request re-optimize.
+                ...(userSsrExternal === true
+                  ? {}
+                  : {
+                      include: [
+                        ...new Set([
+                          ...incomingInclude,
+                          "react-dom/server.edge",
+                          "react-dom/static.edge",
+                          "react-server-dom-webpack/client.edge",
+                        ]),
+                      ],
+                    }),
                 ...depOptimizeNodeEnvOptions,
               },
               build: {
@@ -2344,10 +2358,12 @@ export default function vinext(options: VinextOptions = {}): PluginOption[] {
                   VINEXT_OPTIMIZE_DEPS_EXCLUDE,
                   nextServerExternal,
                 ),
-                // Crawl app/ source files up front so client-only deps imported
-                // by user components are discovered during startup instead of
-                // triggering a late re-optimisation + full page reload.
-                entries: optimizeEntries,
+                // Drop the up-front app/** crawl for the client optimizer (see
+                // #5): it costs a full glob+resolve+parse over all routes for a
+                // scan whose deps are already covered by `include` below. Lazy
+                // discovery still catches anything else (at the cost of a reload
+                // for client-only deps not in `include`).
+                entries: [],
                 // React packages aren't crawled from app/ source files,
                 // so must be pre-included to avoid late discovery (#25).
                 include: [
