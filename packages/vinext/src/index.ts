@@ -3149,6 +3149,30 @@ export default function vinext(options: VinextOptions = {}): PluginOption[] {
         // Watch route files for additions/removals to invalidate route cache.
         const pageExtensions = fileMatcher.extensionRegex;
 
+        // ── Dev warmup ────────────────────────────────────────────────────
+        // The first request to an App Router page cold-transforms the entire
+        // reachable server graph (the RSC framework runtime + React dev builds)
+        // through the module runner before it can produce a byte. That waterfall
+        // dominates cold start. Pre-transform the virtual RSC + SSR entries as
+        // soon as the server is listening (so the dep optimizer has initialized),
+        // moving the route-independent framework graph off the first-request
+        // critical path. Fire-and-forget: warmupRequest() swallows expected
+        // errors (outdated-optimize-dep / closed-server) and never throws.
+        if (hasAppDir) {
+          const warmFrameworkEntries = () => {
+            void server.environments["rsc"]?.warmupRequest(VIRTUAL_RSC_ENTRY);
+            void server.environments["ssr"]?.warmupRequest(VIRTUAL_APP_SSR_ENTRY);
+          };
+          const httpServer = server.httpServer;
+          if (httpServer) {
+            httpServer.once("listening", warmFrameworkEntries);
+          } else {
+            // Middleware mode (no httpServer): warm on the next tick once
+            // environments are fully registered.
+            queueMicrotask(warmFrameworkEntries);
+          }
+        }
+
         // Build a long-lived ModuleRunner for loading all Pages Router modules
         // (middleware, API routes, SSR page rendering) on every request.
         //
