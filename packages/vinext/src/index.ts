@@ -2344,22 +2344,17 @@ export default function vinext(options: VinextOptions = {}): PluginOption[] {
                   VINEXT_OPTIMIZE_DEPS_EXCLUDE,
                   nextServerExternal,
                 ),
-                // Crawl app/ source files up front so client-only deps imported
-                // by user components are discovered during startup instead of
-                // triggering a late re-optimisation + full page reload.
-                entries: optimizeEntries,
-                // React packages aren't crawled from app/ source files,
-                // so must be pre-included to avoid late discovery (#25).
-                include: [
-                  ...new Set([
-                    ...incomingInclude,
-                    "react",
-                    "react-dom",
-                    "react-dom/client",
-                    "react/jsx-runtime",
-                    "react/jsx-dev-runtime",
-                  ]),
-                ],
+                // EXPERIMENT (item 20): defer the CLIENT optimizer. The first
+                // HTTP 200 is server-rendered HTML (rsc -> ssr); the browser
+                // client bundle — including the ~1MB react-dom dev prebundle —
+                // is not on that critical path, yet it runs concurrently at
+                // startup and contends for CPU with the server compile. Drop the
+                // client entries crawl AND the eager React include so the client
+                // optimizer does no work until the browser actually requests the
+                // client bundle. TRADEOFF: the browser's first load now triggers
+                // client dep discovery + a reload (slower first client paint).
+                entries: [],
+                include: [...new Set(incomingInclude)],
               },
               build: {
                 // Production App Router rendering needs Vite's client manifest
