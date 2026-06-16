@@ -2176,9 +2176,16 @@ export default function vinext(options: VinextOptions = {}): PluginOption[] {
             }
           },
         };
+        // Prebundle dependencies with NODE_ENV=production so React's *production*
+        // builds (≈⅓ the size of the development builds) are optimized into
+        // deps_{rsc,ssr,client} instead of the dev builds. The first request's
+        // `compile` is dominated by loading+evaluating ~1.2MB of React dev JS
+        // through the module runner; the prod builds evaluate far faster.
+        // TRADEOFF: drops React dev warnings / DEV-only checks in the prebundled
+        // copy. App source still transforms with the dev NODE_ENV.
         const depOptimizeNodeEnvOptions = getDepOptimizeNodeEnvOptions(
           viteMajorVersion,
-          nodeEnvDefine,
+          JSON.stringify("production"),
         );
         // Apply the define to the default optimizer and explicitly to server
         // environments, where Vite's keepProcessEnv default prevents replacement.
