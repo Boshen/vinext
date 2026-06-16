@@ -2313,6 +2313,24 @@ export default function vinext(options: VinextOptions = {}): PluginOption[] {
                   userSsrExternal === true ? SSR_EXTERNAL_REACT_ENTRIES : [],
                 ),
                 entries: optimizeEntries,
+                // Pre-include the SSR framework renderers so they are committed
+                // during startup instead of being discovered on the first
+                // request (which would trigger a re-optimize + full reload).
+                // plugin-rsc already includes most via crawlFrameworkPkgs;
+                // listing them explicitly guarantees it even if discovery misses
+                // one. Skipped when SSR React is externalized (userSsrExternal).
+                ...(userSsrExternal === true
+                  ? {}
+                  : {
+                      include: [
+                        ...new Set([
+                          ...incomingInclude,
+                          "react-dom/server.edge",
+                          "react-dom/static.edge",
+                          "react-server-dom-webpack/client.edge",
+                        ]),
+                      ],
+                    }),
                 ...depOptimizeNodeEnvOptions,
               },
               build: {
