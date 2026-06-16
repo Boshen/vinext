@@ -2188,6 +2188,12 @@ export default function vinext(options: VinextOptions = {}): PluginOption[] {
             "@tailwindcss/oxide",
           ]),
           ...(incomingInclude.length > 0 ? { include: incomingInclude } : {}),
+          // Release the prebundle result as soon as the scanner finishes instead
+          // of holding it until the post-first-request static-import crawl
+          // settles. The scanner already crawls app/** via optimizeDeps.entries,
+          // so deps are known up front and the crawl-wait only adds latency to
+          // the first request (and risks a re-optimize+reload if it stalls).
+          holdUntilCrawlEnd: false,
           ...depOptimizeNodeEnvOptions,
           rolldownOptions: {
             ...depOptimizeNodeEnvOptions.rolldownOptions,
